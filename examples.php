@@ -85,6 +85,16 @@
         echo "Error: " . $e->getMessage() . "\n";
     }
 
+    // Get user information by username
+    try {
+        echo "\n=== Get User Info By Username ===\n";
+        $username = 'kyliejenner';
+        $results = $api->getUserInfoByUsername($username);
+        print_r($results);
+    } catch (Exception $e) {
+        echo "Error: " . $e->getMessage() . "\n";
+    }
+
     // Get user media by ID
     try {
         echo "\n=== Get User Media ===\n";

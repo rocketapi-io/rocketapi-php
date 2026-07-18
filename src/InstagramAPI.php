@@ -98,6 +98,21 @@
         }
 
         /**
+         * Retrieve user information by username.
+         *
+         * @param string $username Username
+         * @throws Exceptions\NotFoundException
+         * @throws Exceptions\BadResponseException
+         *
+         * For more information, see documentation: https://docs.rocketapi.io/api/instagram/user/get_info_by_username
+         */
+        public function getUserInfoByUsername($username) {
+            return $this->request('instagram/user/get_info_by_username', [
+                'username' => $username,
+            ]);
+        }
+
+        /**
          * Retrieve user media by id.
          *
          * @param int $user_id User id
