@@ -5,7 +5,7 @@
     {
         public function __construct($token)
         {
-            parent::__construct($token, true);
+            parent::__construct($token);
         }
 
         /**
@@ -16,7 +16,7 @@
         {
             $response = parent::request($method, $data);
             if ($response['status'] == 'done') {
-                if ($response['response']['status_code'] == 200 && $response['response']['content_type'] == 'application/json') {
+                if ($response['response']['status_code'] == 200 && isset($response['response']['content_type']) && strpos((string)$response['response']['content_type'], 'application/json') === 0) {
                     return $response['response']['body'];
                 } else if ($response['response']['status_code'] == 404) {
                     throw new Exceptions\NotFoundException('Threads resource not found');

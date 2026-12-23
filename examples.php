@@ -171,6 +171,24 @@
         echo "Error: " . $e->getMessage() . "\n";
     }
 
+    // Get user long-form videos
+    try {
+        echo "\n=== Get User Longform ===\n";
+        $user_id = '25025320'; // Example user ID
+        $results = $api->getUserLongform($user_id);
+        print_r($results);
+
+        // Example with pagination
+        if (isset($results['next_max_id'])) {
+            echo "\n=== Get User Longform (Page 2) ===\n";
+            $max_id = $results['next_max_id'];
+            $nextPageResults = $api->getUserLongform($user_id, $max_id);
+            print_r($nextPageResults);
+        }
+    } catch (Exception $e) {
+        echo "Error: " . $e->getMessage() . "\n";
+    }
+
     // Get user following
     try {
         echo "\n=== Get User Following ===\n";

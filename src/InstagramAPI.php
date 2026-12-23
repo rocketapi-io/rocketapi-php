@@ -4,7 +4,7 @@
     class InstagramAPI extends RocketAPI {
         public function __construct($token)
         {
-            parent::__construct($token, true);
+            parent::__construct($token);
         }
 
         /**
@@ -19,7 +19,7 @@
                     return $response;
                 }
 
-                if ($response['response']['status_code'] == 200 && $response['response']['content_type'] == 'application/json') {
+                if ($response['response']['status_code'] == 200 && isset($response['response']['content_type']) && strpos((string)$response['response']['content_type'], 'application/json') === 0) {
                     return $response['response']['body'];
                 } else if ($response['response']['status_code'] == 404) {
                     throw new Exceptions\NotFoundException('Instagram resource not found');
@@ -160,6 +160,7 @@
          * @param int $user_id User id
          * @param int $count Number of clips to retrieve (max: 12)
          * @param string|null $max_id Use for pagination
+         * @param int|null $order Sort order: 0 - latest (default), 1 - most viewed
          * @throws Exceptions\NotFoundException
          * @throws Exceptions\BadResponseException
          *
@@ -167,15 +168,20 @@
          *
          * For more information, see documentation: https://docs.rocketapi.io/api/instagram/user/get_clips
          */
-        public function getUserClips($user_id, $count=12, $max_id=null) {
+        public function getUserClips($user_id, $count=12, $max_id=null, $order=null) {
             $payload = ['id' => $user_id, 'count' => $count];
             if ($max_id) {
                 $payload['max_id'] = $max_id;
+            }
+            if ($order !== null) {
+                $payload['order'] = $order;
             }
             return $this->request('instagram/user/get_clips', $payload);
         }
 
         /**
+         * DEPRECATED - IG has removed guides, so this method no longer returns data.
+         *
          * Retrieve user guides by id.
          *
          * @param int $user_id User id
@@ -199,7 +205,7 @@
          * Retrieve media where user is tagged.
          *
          * @param int $user_id User id
-         * @param int $count Number of tagged media to retrieve (max: 12)
+         * @param int $count Number of tagged media to retrieve (max: 50)
          * @param string|null $max_id Use for pagination
          * @throws Exceptions\NotFoundException
          * @throws Exceptions\BadResponseException
@@ -217,10 +223,30 @@
         }
 
         /**
+         * Retrieve user long-form videos (the "Features" tab of the profile, media with `product_type=longform`) by id.
+         *
+         * @param int $user_id User id
+         * @param string|null $max_id Use for pagination
+         * @throws Exceptions\NotFoundException
+         * @throws Exceptions\BadResponseException
+         *
+         * You can use the `max_id` parameter to paginate through the media (take from the `next_max_id` field of the response).
+         *
+         * For more information, see documentation: https://docs.rocketapi.io/api/instagram/user/get_longform
+         */
+        public function getUserLongform($user_id, $max_id=null) {
+            $payload = ['id' => $user_id];
+            if ($max_id) {
+                $payload['max_id'] = $max_id;
+            }
+            return $this->request('instagram/user/get_longform', $payload);
+        }
+
+        /**
          * Retrieve list of users that a specific user is following.
          *
          * @param int $user_id User id
-         * @param int $count Number of followings to retrieve (max: 12)
+         * @param int $count Number of followings to retrieve (max: 50)
          * @param string|null $max_id Use for pagination
          * @throws Exceptions\NotFoundException
          * @throws Exceptions\BadResponseException
@@ -229,7 +255,7 @@
          *
          * For more information, see documentation: https://docs.rocketapi.io/api/instagram/user/get_following
          */
-        public function getUserFollowing($user_id, $count=12, $max_id=null) {
+        public function getUserFollowing($user_id, $count=50, $max_id=null) {
             $payload = ['id' => $user_id, 'count' => $count];
             if ($max_id) {
                 $payload['max_id'] = $max_id;
@@ -241,7 +267,7 @@
          * Retrieve list of users that follow a specific user.
          *
          * @param int $user_id User id
-         * @param int $count Number of followers to retrieve (max: 12)
+         * @param int $count Number of followers to retrieve (max: 50)
          * @param string|null $max_id Use for pagination
          * @throws Exceptions\NotFoundException
          * @throws Exceptions\BadResponseException
@@ -250,7 +276,7 @@
          *
          * For more information, see documentation: https://docs.rocketapi.io/api/instagram/user/get_followers
          */
-        public function getUserFollowers($user_id, $count=12, $max_id=null)
+        public function getUserFollowers($user_id, $count=50, $max_id=null)
         {
             $payload = ['id' => $user_id, 'count' => $count];
             if ($max_id) {
@@ -397,7 +423,9 @@
         }
 
         /**
-         * Retrieve media likes by shortcode.
+         * Retrieve up to 100-200 media likes by shortcode.
+         *
+         * This endpoint does not support pagination.
          *
          * @param string $shortcode Media shortcode
          * @throws Exceptions\NotFoundException
@@ -412,14 +440,14 @@
         }
 
         /**
-         * Retrieve media likes by shortcode.
+         * Retrieve up to 100-200 media likes by shortcode.
          *
          * This is an alias for getMediaLikesByShortcode to maintain backward compatibility.
          * This endpoint does not support pagination (`count` and `max_id` are deprecated).
          *
          * @param string $shortcode Media shortcode
-         * @param int $count Number of likes to retrieve (max: 12)
-         * @param string|null $max_id Use for pagination
+         * @param int $count DEPRECATED - No longer supported
+         * @param string|null $max_id DEPRECATED - No longer supported
          * @throws Exceptions\NotFoundException
          * @throws Exceptions\BadResponseException
          *
@@ -430,7 +458,7 @@
         }
 
         /**
-         * Retrieve media likes by id.
+         * Retrieve up to 100-200 media likes by id.
          *
          * This endpoint does not support pagination
          *
@@ -450,17 +478,23 @@
          * Retrieve comments for a specific media.
          *
          * @param string $media_id Media ID
-         * @param bool $can_support_threading Whether threading is supported
+         * @param bool $can_support_threading Set `false` for a flat list without reply threads
          * @param string|null $min_id Use for pagination
+         * @param int|null $order Comments order: 0 - popular (default), 1 - most recent, 2 - verified, 3 - questions only, 4 - by commenter's follower count. Requires `$can_support_threading` to be `true`
          * @throws Exceptions\NotFoundException
          * @throws Exceptions\BadResponseException
          *
+         * You can use the `min_id` parameter to paginate through the comments (take from the `next_min_id` field of the response).
+         *
          * For more information, see documentation: https://docs.rocketapi.io/api/instagram/media/get_comments
          */
-        public function getMediaComments($media_id, $can_support_threading=true, $min_id=null) {
+        public function getMediaComments($media_id, $can_support_threading=true, $min_id=null, $order=null) {
             $payload = ['id' => $media_id, 'can_support_threading' => $can_support_threading];
             if ($min_id) {
                 $payload['min_id'] = $min_id;
+            }
+            if ($order !== null) {
+                $payload['order'] = $order;
             }
             return $this->request('instagram/media/get_comments', $payload);
         }
@@ -512,6 +546,8 @@
         }
 
         /**
+         * DEPRECATED - IG has removed guides, so this method no longer returns data.
+         *
          * Retrieve guide information by id.
          *
          * @param string $guide_id Guide id
@@ -587,25 +623,24 @@
         /**
          * Retrieve hashtag media by hashtag name.
          *
+         * The `$page` and `$tab` parameters are kept for backward compatibility but are no longer used.
+         *
          * @param string $name Hashtag name
-         * @param string|null $page Use for pagination
+         * @param string|null $page DEPRECATED - No longer used
          * @param string|null $max_id Use for pagination
-         * @param string $tab Tab (allowed values: recent, top or clips)
+         * @param string|null $tab DEPRECATED - No longer used (IG removed hashtag tabs)
          * @throws Exceptions\NotFoundException
          * @throws Exceptions\BadResponseException
+         *
+         * In order to use pagination, pass the `next_max_id` value from the previous response as `$max_id`.
          *
          * For more information, see documentation: https://docs.rocketapi.io/api/instagram/hashtag/get_media
          */
         public function getHashtagMedia($name, $page=null, $max_id=null, $tab=null) {
+            // $page and $tab are ignored: they are no longer used
             $payload = ['name' => $name];
-            if ($page) {
-                $payload['page'] = $page;
-            }
             if ($max_id) {
                 $payload['max_id'] = $max_id;
-            }
-            if ($tab) {
-                $payload['tab'] = $tab;
             }
             return $this->request('instagram/hashtag/get_media', $payload);
         }
@@ -641,12 +676,13 @@
         /**
          * Retrieve likes for a specific comment.
          *
+         * All likes are returned in a single response (up to 500).
+         * The `$max_id` parameter is kept for backward compatibility but is no longer needed.
+         *
          * @param string $comment_id Comment id
-         * @param string|null $max_id Use for pagination
+         * @param string|null $max_id DEPRECATED - No longer needed
          * @throws Exceptions\NotFoundException
          * @throws Exceptions\BadResponseException
-         *
-         * You can use the `max_id` parameter to paginate through the likes (take from the `next_max_id` field of the response).
          *
          * For more information, see documentation: https://docs.rocketapi.io/api/instagram/comment/get_likes
          */
@@ -667,7 +703,7 @@
          * @throws Exceptions\NotFoundException
          * @throws Exceptions\BadResponseException
          *
-         * You can use the `max_id` parameter to paginate through the replies (take from the `next_max_child_cursor` field of the response).
+         * You can use the `max_id` parameter to paginate through the replies (take from the `next_min_child_cursor` field of the response; more pages are available while `has_more_head_child_comments` is `true`).
          *
          * For more information, see documentation: https://docs.rocketapi.io/api/instagram/comment/get_replies
          */
